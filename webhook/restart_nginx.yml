@@ -1,0 +1,49 @@
+---
+- name: Restart stopped NGINX container
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    target_container: "target-nginx"
+    ansible_python_interpreter: "/usr/local/bin/python3"
+
+  tasks:
+    - name: Restart and verify target NGINX container
+      block:
+        - name: Start the target NGINX container
+          ansible.builtin.command:
+            cmd: "/usr/bin/docker start {{ target_container }}"
+          register: start_result
+          changed_when: start_result.rc == 0
+
+        - name: Verify NGINX container is running
+          ansible.builtin.command:
+            cmd: "/usr/bin/docker inspect -f '{% raw %}{{.State.Running}}{% endraw %}' {{ target_container }}"
+          register: inspect_result
+          changed_when: false
+          failed_when: inspect_result.rc != 0 or (inspect_result.stdout | trim != "true")
+
+        - name: Confirm NGINX recovery
+          ansible.builtin.debug:
+            msg: >-
+              Self-healing complete: container '{{ target_container }}' has been started
+              (docker start output: '{{ start_result.stdout | trim }}',
+              running={{ inspect_result.stdout | trim }}).
+
+      rescue:
+        - name: Print debug output on failure
+          ansible.builtin.debug:
+            msg:
+              - "start_result.rc: {{ start_result.rc | default('N/A') }}"
+              - "start_result.msg: {{ start_result.msg | default('N/A') }}"
+              - "start_result.stdout: {{ start_result.stdout | default('N/A') }}"
+              - "start_result.stderr: {{ start_result.stderr | default('N/A') }}"
+              - "inspect_result.rc: {{ inspect_result.rc | default('N/A') }}"
+              - "inspect_result.msg: {{ inspect_result.msg | default('N/A') }}"
+              - "inspect_result.stdout: {{ inspect_result.stdout | default('N/A') }}"
+              - "inspect_result.stderr: {{ inspect_result.stderr | default('N/A') }}"
+
+        - name: Fail playbook after printing diagnostics
+          ansible.builtin.fail:
+            msg: "Failed to restart or verify container '{{ target_container }}'. See debug output above."

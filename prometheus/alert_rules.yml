@@ -1,0 +1,12 @@
+groups:
+  - name: nginx_alerts
+    rules:
+      - alert: NginxDown
+        expr: probe_success{job="nginx_probe"} == 0
+        for: 10s
+        labels:
+          severity: critical
+          service: nginx
+        annotations:
+          summary: "NGINX container (target-nginx) is down"
+          description: "Blackbox HTTP probe for {{ $labels.instance }} (job={{ $labels.job }}) has reported probe_success == 0 for more than 10 seconds. Alertmanager will trigger automated remediation via Ansible."
